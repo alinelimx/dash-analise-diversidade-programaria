@@ -9,11 +9,14 @@ Os indicadores são calculados em SQL (views) e as regras de tratamento viraram 
 sql/
 ├── docker-compose.yml        # PostgreSQL 16 + Metabase
 ├── dados/                    # CSVs exportados de base_diversidade_tratada.xlsx
-└── init/                     # executados em ordem na primeira subida do banco
-    ├── 01_schema.sql         # tabelas, chave primária, chaves estrangeiras e índices
-    ├── 02_carga.sql          # COPY dos CSVs
-    ├── 03_views.sql          # 8 views de indicadores
-    └── 04_qualidade.sql      # view com 9 checagens de qualidade
+├── init/                     # executados em ordem na primeira subida do banco
+│   ├── 01_schema.sql         # tabelas, chave primária, chaves estrangeiras e índices
+│   ├── 02_carga.sql          # COPY dos CSVs
+│   ├── 03_views.sql          # 8 views de indicadores
+│   └── 04_qualidade.sql      # view com 9 checagens de qualidade
+└── metabase/
+    ├── criar_painel.py       # cria o painel inteiro pela API do Metabase
+    └── prints/               # capturas das três abas do painel
 ```
 
 ## Como rodar
@@ -76,46 +79,42 @@ Cada linha retorna `OK` ou `FALHOU`:
 8. Nenhum registro órfão nas tabelas de múltipla resposta
 9. Aspectos prejudicados só para quem respondeu "Sim"
 
-## Montando o painel no Metabase
+## Painel no Metabase
 
-1. Acesse http://localhost:3000 e crie sua conta de administradora.
-2. **Adicionar banco de dados → PostgreSQL**, com host `postgres`, porta `5432`, banco `diversidade`, usuária `analista` e senha `analista`.
-3. Crie uma pergunta para cada view (**Novo → Pergunta**, escolha a view) e salve com a visualização sugerida:
+Painel **Diversidade na Área de Dados**, com 16 perguntas em SQL organizadas em três abas e um filtro de Região.
 
-| Cartão | View | Visualização |
-|---|---|---|
-| Total de respondentes, % mulheres, % negras, % mulheres na gestão | `vw_kpis_gerais` | Número (um cartão por coluna) |
-| Funil de senioridade | `vw_funil_senioridade` | Barras, ordenadas por `ordem_senioridade` |
-| Gap salarial por nível | `vw_gap_salarial` | Barras agrupadas (mulheres × homens) |
-| Mulheres por escolaridade | `vw_mulheres_por_escolaridade` | Barras horizontais |
-| Prejuízo na carreira | `vw_prejuizo_por_genero` | Barras |
-| Aspectos prejudicados | `vw_aspectos_por_genero` | Barras agrupadas por gênero |
-| Pessoas negras por região | `vw_raca_por_regiao` | Barras ou mapa por região |
-| Saúde dos dados | `vw_qualidade_dados` | Tabela, com formatação condicional em `status` |
+### Visão geral
+![Visão geral](metabase/prints/1-visao-geral.png)
 
-4. Crie o painel (**Novo → Painel**), adicione os cartões e organize em três abas: *Visão geral*, *Carreira* e *Barreiras*, como no Power BI.
-5. Para um filtro interativo, crie uma **pergunta SQL nativa** com variável, por exemplo:
+### Carreira
+![Carreira](metabase/prints/2-carreira.png)
 
-```sql
--- Mediana salarial por gênero, filtrável por região no painel
-SELECT
-    genero,
-    COUNT(salario_limpo) AS n,
-    ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY salario_limpo)::numeric, 0) AS mediana_salarial
-FROM pessoas
-WHERE salario_limpo IS NOT NULL
-  AND genero IN ('Feminino', 'Masculino')
-  [[AND regiao = {{regiao}}]]
-GROUP BY genero;
+### Barreiras
+![Barreiras](metabase/prints/3-barreiras.png)
+
+### Como recriar o painel
+
+Com o `docker compose up -d` rodando, um script cria tudo pela API do Metabase (conta, conexão com o banco, perguntas, abas e filtro):
+
+```bash
+pip install requests
+python metabase/criar_painel.py
 ```
 
-   Defina `regiao` como variável de texto e ligue-a a um filtro do painel.
+Depois acesse http://localhost:3000 com `analista@exemplo.com` / `Analista2026!` (só para uso local).
 
-<!-- Depois de montar o painel, adicione prints aqui:
-## Prévia do painel
-![visao-geral](...)
--->
+| Aba | Cartões |
+|---|---|
+| Visão geral | 5 KPIs, funil de senioridade, pessoas pretas e pardas por região, saúde dos dados |
+| Carreira | gap salarial por nível (gráfico e tabela), mulheres por escolaridade, mediana salarial por gênero com filtro de Região, linguagens por nível |
+| Barreiras | prejuízo na carreira por gênero (gráfico e tabela), aspectos prejudicados por gênero |
+
+O filtro **Região** usa uma variável na pergunta SQL (`[[AND regiao = {{regiao}}]]`): sem filtro, a condição some e a consulta mostra o Brasil todo.
+
+### Montando manualmente
+
+Para criar à mão: **Adicionar banco de dados → PostgreSQL** (host `postgres`, porta `5432`, banco `diversidade`, usuária e senha `analista`), depois **Novo → Pergunta → SQL nativo** para cada view e **Novo → Painel** para organizar os cartões.
 
 ## Ferramentas
 
-PostgreSQL 16 · SQL · Metabase · Docker
+PostgreSQL 16 · SQL · Metabase · Docker · Python (API do Metabase)
