@@ -1,0 +1,40 @@
+# Sobe o PostgreSQL com a base já carregada e o Metabase conectado a ele.
+# Uso (dentro da pasta sql/):  docker compose up -d
+# Metabase: http://localhost:3000   |   PostgreSQL: localhost:5432
+# Senhas só para uso local. Não exponha esses serviços na internet.
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: diversidade_postgres
+    environment:
+      POSTGRES_DB: diversidade
+      POSTGRES_USER: analista
+      POSTGRES_PASSWORD: analista
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./init:/docker-entrypoint-initdb.d:ro   # 01_schema → 02_carga → 03_views → 04_qualidade
+      - ./dados:/dados:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analista -d diversidade"]
+      interval: 5s
+      retries: 10
+
+  metabase:
+    image: metabase/metabase:latest
+    container_name: diversidade_metabase
+    environment:
+      MB_DB_FILE: /metabase-data/metabase.db    # guarda perguntas e painéis entre reinícios
+    ports:
+      - "3000:3000"
+    volumes:
+      - metabase-data:/metabase-data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  metabase-data:

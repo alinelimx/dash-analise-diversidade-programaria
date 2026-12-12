@@ -188,7 +188,13 @@ DIVIDE(
 
 ---
 
+## Versão em SQL + Metabase
+
+A pasta [`sql/`](sql/) traz o mesmo projeto em **PostgreSQL + Metabase**: modelo relacional com chaves, 8 views de indicadores escritas em SQL (CTEs, joins, agregações condicionais, mediana e funções de janela) e uma view de **qualidade dos dados** que transforma os três problemas acima em testes automáticos. Sobe com um único `docker compose up -d`. Veja o [README da pasta](sql/README.md).
+
+---
+
 ## Ferramentas
 
-Power BI Desktop · Power Query (M) · DAX
+Power BI Desktop · Power Query (M) · DAX · PostgreSQL · SQL · Metabase · Docker
 
